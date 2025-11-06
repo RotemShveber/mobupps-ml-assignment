@@ -1,0 +1,75 @@
+# MobUpps ML Similarity Service Configuration
+
+# Service settings
+service:
+  name: "mobupps-ml-similarity"
+  version: "1.0.0"
+  host: "0.0.0.0"
+  port: 8000
+  log_level: "INFO"
+
+# Embeddings configuration
+embeddings:
+  base_path: "."  # Base path for embeddings files
+  versions:
+    v1: "mock_embeddings_v1.pkl"
+    v2: "mock_embeddings_v2.pkl"
+
+# A/B Testing configuration
+ab_testing:
+  # Traffic split between variants (must sum to 1.0)
+  variants:
+    v1: 0.7  # 70% traffic to v1
+    v2: 0.3  # 30% traffic to v2
+
+  # Default variant if routing fails
+  default_variant: "v1"
+
+  # Minimum requests before declaring a winner
+  min_requests_for_winner: 100
+
+  # Weights for winner selection scoring
+  scoring_weights:
+    latency_weight: 0.5
+    success_weight: 0.5
+
+# Similarity search settings
+similarity:
+  default_top_k: 10
+  max_top_k: 50
+  exclude_self: true
+
+# Performance settings
+performance:
+  # Target latency in milliseconds
+  target_latency_ms: 200
+
+  # Enable caching (bonus feature)
+  enable_cache: false
+  cache_ttl_seconds: 3600
+  cache_max_size: 10000
+
+# Monitoring settings
+monitoring:
+  # Enable detailed metrics collection
+  collect_detailed_metrics: true
+
+  # Metrics export interval (seconds)
+  metrics_export_interval: 60
+
+  # Alert thresholds
+  alerts:
+    error_rate_threshold: 0.05  # 5% error rate
+    latency_p99_threshold_ms: 500
+    success_rate_threshold: 0.95
+
+# Data settings
+data:
+  apps_metadata_path: "sample_apps.csv"
+  historical_performance_path: "historical_performance.csv"
+
+# Docker settings
+docker:
+  workers: 1
+  worker_connections: 1000
+  timeout: 120

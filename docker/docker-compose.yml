@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  similarity-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: mobupps-similarity-service
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    volumes:
+      # Mount embeddings for easy updates without rebuilding
+      - ../mock_embeddings_v1.pkl:/app/mock_embeddings_v1.pkl:ro
+      - ../mock_embeddings_v2.pkl:/app/mock_embeddings_v2.pkl:ro
+      - ../src/config:/app/src/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - mobupps-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 512M
+
+networks:
+  mobupps-network:
+    driver: bridge

@@ -1,0 +1,476 @@
+openapi: 3.0.3
+info:
+  title: MobUpps ML Similarity Service
+  description: |
+    Production ML service for finding similar mobile apps using embeddings.
+
+    This service implements:
+    - App similarity search using pre-trained embeddings
+    - A/B testing framework for model version comparison
+    - Performance prediction for campaign optimization
+
+    The service supports multiple model versions (v1, v2) and automatically
+    routes traffic between them for A/B testing purposes.
+  version: 1.0.0
+  contact:
+    email: ai@mobupps.com
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.mobupps.com
+    description: Production server
+
+tags:
+  - name: General
+    description: General service information
+  - name: Similarity
+    description: App similarity operations
+  - name: Prediction
+    description: Performance prediction operations
+  - name: Monitoring
+    description: Health checks and metrics
+
+paths:
+  /:
+    get:
+      tags:
+        - General
+      summary: Root endpoint
+      description: Returns basic service information
+      responses:
+        '200':
+          description: Service information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service:
+                    type: string
+                    example: "MobUpps ML Similarity Service"
+                  version:
+                    type: string
+                    example: "1.0.0"
+                  status:
+                    type: string
+                    example: "running"
+                  docs:
+                    type: string
+                    example: "/docs"
+
+  /health:
+    get:
+      tags:
+        - Monitoring
+      summary: Health check
+      description: Returns the health status of the service and loaded models
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /find-similar:
+    post:
+      tags:
+        - Similarity
+      summary: Find similar apps
+      description: |
+        Find similar apps based on embedding similarity.
+        Uses A/B testing to automatically route requests between model versions.
+
+        The service will:
+        1. Select a model version based on A/B test configuration
+        2. Find the top-k most similar apps using cosine similarity
+        3. Return results with similarity scores
+        4. Track performance metrics for A/B testing
+      operationId: findSimilarApps
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindSimilarRequest'
+            examples:
+              basic:
+                summary: Basic request
+                value:
+                  app_id: "APP_10123"
+                  top_k: 10
+              with_user:
+                summary: Request with user ID for sticky sessions
+                value:
+                  app_id: "APP_10123"
+                  top_k: 15
+                  user_id: "user_12345"
+      responses:
+        '200':
+          description: Successfully found similar apps
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindSimilarResponse'
+        '404':
+          description: App not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /predict:
+    post:
+      tags:
+        - Prediction
+      summary: Predict performance
+      description: |
+        Predict campaign performance for a given app.
+        Optionally uses pre-computed similar apps or finds them automatically.
+
+        This is an optional endpoint that demonstrates how historical
+        performance data could be used for predictions.
+      operationId: predictPerformance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictPerformanceRequest'
+            examples:
+              basic:
+                summary: Basic prediction request
+                value:
+                  app_id: "APP_10123"
+              with_similar:
+                summary: Request with pre-computed similar apps
+                value:
+                  app_id: "APP_10123"
+                  similar_apps: ["APP_10145", "APP_10181", "APP_10195"]
+      responses:
+        '200':
+          description: Successfully predicted performance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictPerformanceResponse'
+        '404':
+          description: App not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /metrics:
+    get:
+      tags:
+        - Monitoring
+      summary: Get service metrics
+      description: |
+        Returns comprehensive metrics including:
+        - A/B test performance statistics
+        - Model-specific metrics
+        - System uptime
+      responses:
+        '200':
+          description: Successfully retrieved metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    FindSimilarRequest:
+      type: object
+      required:
+        - app_id
+      properties:
+        app_id:
+          type: string
+          description: The app ID to find similar apps for
+          example: "APP_10123"
+        top_k:
+          type: integer
+          description: Number of similar apps to return
+          minimum: 1
+          maximum: 50
+          default: 10
+          example: 10
+        user_id:
+          type: string
+          description: Optional user ID for sticky A/B test sessions
+          example: "user_12345"
+
+    FindSimilarResponse:
+      type: object
+      properties:
+        query_app_id:
+          type: string
+          description: The app ID that was queried
+          example: "APP_10123"
+        similar_apps:
+          type: array
+          description: List of similar apps with scores
+          items:
+            $ref: '#/components/schemas/SimilarApp'
+        model_version:
+          type: string
+          description: Model version used for this request
+          example: "v1"
+        latency_ms:
+          type: number
+          format: float
+          description: Request latency in milliseconds
+          example: 45.23
+        timestamp:
+          type: number
+          format: float
+          description: Unix timestamp of the response
+          example: 1699564800.123
+
+    SimilarApp:
+      type: object
+      properties:
+        app_id:
+          type: string
+          description: The similar app ID
+          example: "APP_10145"
+        similarity_score:
+          type: number
+          format: float
+          description: Cosine similarity score (0-1)
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.87
+
+    PredictPerformanceRequest:
+      type: object
+      required:
+        - app_id
+      properties:
+        app_id:
+          type: string
+          description: The app ID to predict performance for
+          example: "APP_10123"
+        similar_apps:
+          type: array
+          description: Optional pre-computed similar apps
+          items:
+            type: string
+          example: ["APP_10145", "APP_10181"]
+
+    PredictPerformanceResponse:
+      type: object
+      properties:
+        app_id:
+          type: string
+          description: The app ID
+          example: "APP_10123"
+        predicted_score:
+          type: number
+          format: float
+          description: Predicted performance score (0-1)
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.75
+        confidence:
+          type: number
+          format: float
+          description: Confidence level of the prediction (0-1)
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.85
+        model_version:
+          type: string
+          description: Model version used
+          example: "v1"
+        timestamp:
+          type: number
+          format: float
+          description: Unix timestamp
+          example: 1699564800.123
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          description: Overall service status
+          enum: [healthy, degraded, unhealthy]
+          example: "healthy"
+        version:
+          type: string
+          description: Service version
+          example: "1.0.0"
+        models_loaded:
+          type: object
+          description: Status of loaded models
+          additionalProperties:
+            type: boolean
+          example:
+            v1: true
+            v2: true
+        uptime_seconds:
+          type: number
+          format: float
+          description: Service uptime in seconds
+          example: 3600.5
+
+    MetricsResponse:
+      type: object
+      properties:
+        ab_test_summary:
+          type: object
+          description: A/B test statistics
+          properties:
+            total_requests:
+              type: integer
+              example: 1000
+            total_errors:
+              type: integer
+              example: 5
+            overall_success_rate:
+              type: number
+              format: float
+              example: 0.995
+            variants:
+              type: object
+              additionalProperties:
+                $ref: '#/components/schemas/VariantMetrics'
+            current_split:
+              type: object
+              additionalProperties:
+                type: number
+                format: float
+              example:
+                v1: 0.7
+                v2: 0.3
+            winner:
+              type: string
+              description: Current winning variant (if determined)
+              example: "v2"
+        model_metrics:
+          type: object
+          description: Metrics for each model version
+          additionalProperties:
+            $ref: '#/components/schemas/ModelMetrics'
+        system_uptime_seconds:
+          type: number
+          format: float
+          description: System uptime in seconds
+          example: 3600.5
+
+    VariantMetrics:
+      type: object
+      properties:
+        variant_name:
+          type: string
+          example: "v1"
+        requests:
+          type: integer
+          example: 700
+        total_latency_ms:
+          type: number
+          format: float
+          example: 35000.0
+        avg_latency_ms:
+          type: number
+          format: float
+          example: 50.0
+        errors:
+          type: integer
+          example: 3
+        success_rate:
+          type: number
+          format: float
+          example: 0.996
+
+    ModelMetrics:
+      type: object
+      properties:
+        version:
+          type: string
+          example: "v1"
+        total_apps:
+          type: integer
+          example: 500
+        embedding_dimension:
+          type: integer
+          example: 128
+        total_queries:
+          type: integer
+          example: 700
+        total_latency_ms:
+          type: number
+          format: float
+          example: 35000.0
+        avg_latency_ms:
+          type: number
+          format: float
+          example: 50.0
+        errors:
+          type: integer
+          example: 3
+
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "App ID APP_99999 not found in embeddings"
+
+    ValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items:
+                  type: string
+              msg:
+                type: string
+              type:
+                type: string
